@@ -1,0 +1,22 @@
+{
+  "name": "secret-gate-client",
+  "description": "Secure secret input panel for the DSH web GUI: pops a masked password dialog when the agent calls request_secret, stores the value via credentials.set, and notifies the agent without the secret ever appearing in chat text.",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-runtime"
+      ]
+    }
+  }
+}

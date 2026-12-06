@@ -91,6 +91,28 @@ function makeCtx() {
     llm: { providers: {} },
     sessions: { get() { return { events: [] }; } },
     get agent() { return null; },
+    // 2026-12-06 (base 0.2.2-rc.5): the official dsh-llm-retry middleware now
+    // registers a session projection and reads its own fiber id. Both exist in
+    // a real host; they must also exist in this stub so the OFFICIAL plugin can
+    // be applied unchanged (the point of this suite is to exercise the real
+    // middleware, not a mock of it).
+    fiber: { uid: 'ci-retry-zero-fiber' },
+    sessionProjections: {
+      register() {
+        // Handle shape the official middleware actually uses: stateOf(session)
+        // returns the projected retry state for that session (empty at start).
+        const bySession = new WeakMap();
+        return Promise.resolve({
+          stateOf(session) {
+            if (!session || typeof session !== 'object') return {};
+            let state = bySession.get(session);
+            if (!state) { state = {}; bySession.set(session, state); }
+            return state;
+          },
+          dispose() {},
+        });
+      },
+    },
   };
   ctx.listeners = listeners;
   return ctx;

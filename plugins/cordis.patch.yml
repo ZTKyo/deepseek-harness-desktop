@@ -111,6 +111,18 @@
       name: './secret-gate.mjs'
       config: {}
 
+# --- 回合结束完成通知（completion-notify，2026-12-06 恢复启用）---
+# 2026-12-05 去重时按业主决定封存；2026-12-06 业主明确要求恢复，故重新登记。
+# agent 回合最后一个动作写 ~/.dsh/completion-notify.json（message/sessionId/createdAt），
+# 本插件在该会话出现 reason=completed 的 turn/end 时异步 spawn telegram-alert.ps1 并清 flag；
+# 异常结束（error/aborted/max-tokens）不发送，flag 保留等下一次正常完成。
+# 官方无等价能力（官方只有对话式取凭据/用户提问，无"回合结束主动推送"）。
+# 删除本段 3 行即停用。
+- insert:
+    - id: completion-notify
+      name: './completion-notify.mjs'
+      config: {}
+
 # --- 全局 HTTP Keep-Alive 延长（keepalive-patch）---
 # Node 22 默认 keepAliveTimeout 仅 4 秒：每次对话间隔 >4 秒就重建 TCP/TLS，
 # 实测 6 秒空闲后 1478ms，打补丁后 258ms。

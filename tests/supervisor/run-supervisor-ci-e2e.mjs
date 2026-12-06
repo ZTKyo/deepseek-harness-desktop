@@ -124,17 +124,27 @@ function stop(child) {
 	spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
 }
 async function waitReady(port, label, child) {
-	const url = `http://127.0.0.1:${port}/api/host.describe`;
+	const base = `http://127.0.0.1:${port}`;
+	// 2026-12-06 (P4.5 rebase to 0.2.2-rc.5): the Web fence changed. The host now
+	// prints a browser-trust token in its URL, /api answers 401 until that token is
+	// exchanged for the auth cookie, and the old /api/host.describe RPC path is
+	// GONE (404) — so the previous probe could never pass again on a healthy boot.
+	// Readiness is now: printed token present AND token->cookie yields the real UI.
 	for (let i = 0; i < 90; i++) {
 		await new Promise((r) => setTimeout(r, 1000));
+		let token = null;
 		try {
-			const r = await fetch(url, {
-				method: 'POST', headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ type: 'client-request', rpcId: `orch-${label}`, method: 'host.describe', payload: {} }),
-				signal: AbortSignal.timeout(2500),
-			});
-			const j = await r.json().catch(() => null);
-			if (j?.result?.ok) return true;
+			const m = /token=([A-Za-z0-9_\-]+)/.exec(readFileSync(child.__outPath, 'utf8'));
+			if (m) token = m[1];
+		} catch { /* child log not flushed yet */ }
+		if (!token) continue;
+		try {
+			const r1 = await fetch(`${base}/?token=${token}`, { redirect: 'manual', signal: AbortSignal.timeout(2500) });
+			const cookie = (r1.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).join('; ');
+			if (!cookie) continue;
+			const r2 = await fetch(`${base}/`, { headers: { cookie }, signal: AbortSignal.timeout(2500) });
+			const html = await r2.text();
+			if (r2.status === 200 && html.length > 1000) return true;
 		} catch { /* retry */ }
 	}
 	dumpChild(child, label);

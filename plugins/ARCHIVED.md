@@ -43,7 +43,7 @@
 
 | 插件 | 官方等价能力 | 备注 |
 |---|---|---|
-| `completion-notify.mjs` | 无官方等价 | ~~按用户 2026-12-05 决定封存~~ → **2026-12-06 已恢复启用**（业主改主意：要手机完成通知）。已重新登记到 `plugins/cordis.patch.yml`，`~/.dsh/AGENTS.md` 的「任务完成通知纪律」重新有效。 |
+| `completion-notify.mjs` | 无官方等价 | **业主 2026-12-06 二次确认：不用**（当日曾短暂恢复，随后按业主指令再次移除，仓库与 profile 均已下线）。`~/.dsh/AGENTS.md` 与工作区 `AGENTS.md` 的「任务完成通知纪律」已同步改为「已下线，勿再写 flag」。 |
 | `ask-telegram.mjs` | 无官方等价（官方只有 `dsh-user-questions` + `dsh-client-ui-user-questions` 的 Web 弹窗） | **按用户 2026-12-05 决定封存**。 |
 | `openrouter-router.mjs` + `-core` | `dsh-llm-retry`（不选模型） | **按用户决定封存**；且当前主力已非 openrouter。 |
 | `agentrouter-wire.mjs` | 无官方等价（WAF 兼容头注入） | **按用户决定封存**。 |

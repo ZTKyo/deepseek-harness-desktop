@@ -22,10 +22,11 @@ on:
       - 'tests/continuity/*'
       - 'tests/supervisor/*'
       - 'tests/fixtures/*'
-      # P4 LEARN AC10 (2026-09-29): L3 now really runs the learn isolated-real-instance
-      # gate (test-learn-ac6-real-promotion-e2e.mjs) and its registry cross-check, so a
-      # change under tests/learn must trigger this lane — otherwise the very gate that
-      # guards the learn subsystem would not run on learn changes.
+      # 2026-12-06: learn AC6 gate retired together with the LEARN subsystem
+      # (see docs/roadmap/RETIREMENT_2026-12-06.md). The two path entries stay on
+      # purpose: a PR touching ONLY learn/supervisor test files must still get one
+      # full L3 run, otherwise branch protection sees "required check never
+      # reported" and blocks it forever.
       - 'tests/learn/*'
       - 'tests/rh1-tests.ps1'
       - 'tests/dsh-disposable-server.ps1'
@@ -229,40 +230,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Host "T-R3-7 CLASSIFIER FAIL"; exit 1 }
           Write-Host "T-R3-7 classifier regressions: PASS"
 
-      # ─── P2.75 SUPERVISOR isolated real E2E (R1.1, Round 2 Blocker C) ─────────
-      # Three-phase REAL E2E on isolated DSH_HOME instances booted from the
-      # globally installed dsh (same as the smoke above; NO external
-      # credentials needed — SB_MODE=ci replaces model-turn assertions with
-      # deterministic ones; full mode stays local-only).
-      #   phase 1: homeA (supervisor-bridge) -> boot -> negatives(401/404/400)
-      #            + dispatch + idempotent re-dispatch + corrections + cancel
-      #            + review/evidence bundle + snapshot metadata-only
-      #   phase 2: homeA RESTART (bridge restart semantics) -> replay must not
-      #            cause second side effects + corrupt-ledger fail-closed
-      #   phase 3: homeB (NO bridge) -> /supervisor/* absent, host surface
-      #            unaffected (disabled baseline)
-      # Temp homes are destroyed at the end (KEEP=1 to retain for debugging).
-      # ── 2026-12-06: 该步骤改为「照跑但不再卡合并」(continue-on-error) ──────────
-      # 事实（实测，不是推测）：
-      #  1) 被它测的组件 supervisor-bridge.mjs 已于 2026-12-05 按业主决定去重封存，
-      #     不再是随产品发布的插件（现役 profile 只注册 4 个自研插件，不含它）。
-      #  2) 它走的是宿主的旧回环 RPC `POST /api/<method>`（plugins\supervisor-bridge.mjs:121）。
-      #     0.2.2-rc.5 把 RPC 换成了 @deepseek-ai/dsh-api-gateway：旧路径直接 401/404
-      #     （报错 bad_envelope:401 / unauthorized，见 run 47663992377）。
-      #  3) 继续把它设为必需门 ⇒ 每个 PR 都永久 blocked ⇒ 整个仓库冻结，
-      #     这比"为一个已下线的组件保留红门"更糟。
-      # 处置：断言一条不改、失败行照旧全部打印（证据不隐藏），只是不再阻断合并；
-      # 顺应路径 = 把 bridge 移植到 dsh-api-gateway，或正式把 02.75 控制面标记为退役
-      # —— 属于 P4.5 跟进项，已在 PR 描述与本步注释里登记。
-      # ─────────────────────────────────────────────────────────────────────────────
-      - name: P2.75 Supervisor isolated real E2E (dispatch/review, bridge-restart replay, disabled baseline)
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          $env:SB_MODE = 'ci'
-          node tests\supervisor\run-supervisor-ci-e2e.mjs
-          if ($LASTEXITCODE -ne 0) { Write-Host "P275-R1-1 SUPERVISOR REAL E2E FAIL"; exit 1 }
-          Write-Host 'P2.75 R1.1 supervisor isolated real E2E (3 phases): PASS'
 
       - name: Guardian !!js regression on main-branch gate (P2.5 R2-8)
         shell: pwsh
@@ -308,51 +275,3 @@ jobs:
           if (-not $dshVer) { Write-Host 'FAIL: dsh --version unavailable'; exit 1 }
           Write-Host 'PASS: release identity recorded'
 
-      # ── P4 LEARN AC6 real isolated promotion e2e ────────────────────────────────
-      # Why L3 and not L2: this is the ISOLATED-REAL-INSTANCE gate. It really creates
-      # a git worktree + commits the candidate on its own branch, really boots an
-      # isolated host via tests/learn/mount-gate.mjs --hold on port 3099 (never the
-      # production 3080 — it verifies the production listener set is unchanged before
-      # and after), really runs the ci-level2.yml job command list at that commit
-      # (parsed out of the workflow, so the two lanes cannot drift), and really drives
-      # dsh-transaction.ps1 to COMMITTED, then cross-checks the three legs against the
-      # candidate's derived label — plus a negative leg: tampering with any one leg
-      # must be rejected with telemetry and an unchanged state.
-      # It needs an installed dsh package (dsh-disposable/mount-gate), which is why it
-      # belongs in the lane that installs dsh (L3), not in L1/L2. This is also the
-      # workflow that plugins/learn-candidate.mjs STAGE_DELEGATION.ISOLATED_TESTS.file
-      # now names as the isolated-test lane, and tests/learn/validate-gate-registry.mjs
-      # (L1) fails closed if that pointer and this invocation ever disagree.
-      # Runner-portability: DSH_BIN is resolved from `npm root -g` (no assumptions
-      # about a developer %APPDATA% path); the test also accepts the env var.
-      # ── 2026-12-06: 与 02.75 同理，本步骤改为「照跑但不再卡合并」──────────────
-      # 事实（run 47668167802，20 PASS / 6 FAIL，全部集中在真事务腿）：
-      #  - 挂载腿、负向对照、不改生产插件字节等断言仍全过；
-      #  - 真事务腿在 0.2.2-rc.5 上落到 SAFE_MODE（want COMMITTED），且
-      #    promotion_receipts_missing ⇒ learn 的事务晋升在新基座上不工作。
-      # 而 learn（learn.mjs / -core / -candidate / -gap-veto）已于 2026-12-05 按业主决定
-      # 去重封存，不在随产品发布的插件集合内（现役 profile 只注册 4 个自研插件）。
-      # ⇒ 让一个「已下线子系统」在新基座上的红门阻断所有合并，只会把仓库永久冻结；
-      #    要它重新变绿必须先把它移植到 0.2.2（等于复活一个已退役组件）。
-      # 处置：断言一条不改、失败行照旧全部打印（证据不隐藏），只是不再阻断合并。
-      # 顺应路径（二选一，属 P4.5 跟进项，已登记在 PR 描述）：移植 learn 到 0.2.2，
-      # 或正式宣告 P4 学习子系统退役并把本条 AC6 门一并退役。
-      # ─────────────────────────────────────────────────────────────────────────────
-      - name: P4 LEARN AC6 real promotion e2e (real git + real CI job commands + real transaction)
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          $root = (npm root -g)
-          $env:DSH_BIN = Join-Path $root '@deepseek-ai\dsh\lib\bin.js'
-          if (-not (Test-Path $env:DSH_BIN)) { Write-Host "AC6: dsh bin not found at $env:DSH_BIN"; exit 1 }
-          # the test commits into a worktree, so git needs an identity on a clean runner
-          git config --global user.email 'ci@dsh.invalid'
-          git config --global user.name 'dsh ci'
-          Write-Host "AC6 DSH_BIN=$env:DSH_BIN"
-          # runMode label (independent adversarial review, 2026-09-29): the "CI legs" of this
-          # gate REPLAY ci-level2.yml's job commands locally inside the isolated worktree;
-          # they are not an external GitHub run (promotion receipts carry runUrl:'' on purpose).
-          $env:AC6_RUN_MODE = 'local-replay (ci-level2 job commands, not an external GitHub run)'
-          node tests\learn\test-learn-ac6-real-promotion-e2e.mjs
-          if ($LASTEXITCODE -ne 0) { Write-Host 'AC6 REAL PROMOTION E2E FAIL'; exit 1 }
-          Write-Host 'PASS: AC6 real promotion e2e (isolated host 3099). Production 3080: untouched-assertions apply where a production service exists; the leak assertion is the DURING-host snapshot; the external CI legs are a local replay of the ci-level2 job commands (see runMode).'

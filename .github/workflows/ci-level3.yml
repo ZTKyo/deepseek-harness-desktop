@@ -8,7 +8,13 @@ on:
       - 'dsh-*.js'
       - 'start-dsh-server.ps1'
       - 'dsh-launcher.js'
-      - 'plugins/*.mjs'
+      # 2026-12-06 (P4.5 rebase 前置): plugins/ 是插件层本体目录 —— 除了 *.mjs，还有
+      # plugins/cordis.patch.yml（插件注册表）与 plugins/*-client/*.js（客户端注入）。
+      # 原先只列 'plugins/*.mjs' 与**根目录** 'cordis.patch.yml' ⇒ 只改注册表或客户端注入的 PR
+      # 一条 paths 都不匹配 ⇒ L3 不排队 ⇒ 必需检查 "DSH boot + readiness smoke" 永不报告
+      # ⇒ PR 永久 mergeable=blocked（实证：PR #108，改了 plugins/cordis.patch.yml +
+      # plugins/secret-gate-client/*.js，只跑到 L1/L2）。改为整个目录，堵掉这个洞。
+      - 'plugins/**'
       - 'cordis.patch.yml'
       - 'tests/context-memory/*'
       - 'tests/install-plugin/*'

@@ -238,20 +238,11 @@ export function apply(ctx, cfg) {
 const yml = [
   '# mount gate generated patch (isolated profile): HMR first, then probe, then the candidate',
   '#',
-  '# Why the HMR row is explicit (AC6 cold-runner root cause, 2026-09-29): a profile that',
-  '# carries ANY patch layer makes dsh auto-create the HMR service and use it in the SAME',
-  '# tick -- profile-boot awaits the plugin\'s create() (which resolves once the entry is',
-  '# enrolled, state=1) and then watchUserPatches reads ctx.get(\'hmr\') before the plugin is',
-  '# ready (state=2, ~300 ms later on a cold runner), so boot dies with',
-  '#   "user patch-layer watching requires the Cordis HMR service".',
-  '# Composing the row here makes the normal boot await the service instead of racing it.',
-  '# Same fix, same shape as the release gate (ci-level3.yml boot step) and the supervisor',
-  '# isolated E2E (tests/supervisor/run-supervisor-ci-e2e.mjs).',
+  '# 2026-12-06 (P4.5 rebase to 0.2.2-rc.5): the explicit cordis-plugin-hmr row is GONE.',
+  '# That row existed to win a create()/registerConfig race inside cordis-plugin-hmr 1.0.16.',
+  '# 0.2.2-rc.5 no longer depends on that package at all (it ships its own @deepseek-ai/dsh-hmr),',
+  '# so keeping the row would add an unresolvable entry to an otherwise healthy profile.',
   '- insert:',
-  '    - id: mountgate-hmr',
-  "      name: '@deepseek-ai/cordis-plugin-hmr'",
-  '      config:',
-  '        root: []',
   '    - id: mountgate-probe',
   "      name: './_mountgate-probe.mjs'",
   '      config:',
@@ -294,13 +285,22 @@ while (Date.now() < deadline) {
   const p = readProbe();
   if (p && Array.isArray(p.seen) && p.seen.length >= EXPECTED_TOOLS.length) { signal = 'probe-recorded'; break; }
   if (exited !== null) { signal = `process-exited(${exited})`; break; }
-  try { const r = await fetch(`http://127.0.0.1:${PORT}/`, { redirect: 'manual' }); if (r.status === 200) ready = true; } catch {}
+  try {
+    const r = await fetch(`http://127.0.0.1:${PORT}/`, { redirect: 'manual' });
+    // 2026-12-06 (0.2.2-rc.5): / now sits behind a browser-trust fence -- an
+    // unauthenticated GET returns 401 BY DESIGN (verified locally: 401 without the
+    // token cookie, 200 with it). So "200" stopped being the readiness signal and
+    // the hold window never opened, which is what broke the AC6 transaction leg.
+    // Any HTTP answer below 500 means: server up, fence enforcing. The mount
+    // assertion is already covered by the probe.json signal above.
+    if (r.status < 500) ready = true;
+  } catch {}
   await new Promise((r) => setTimeout(r, 800));
 }
 await new Promise((r) => setTimeout(r, 2500));   // 崩溃日志常晚于进程退出才落盘（实测坑）
 const text = readLog();
 const probe = readProbe();
-say(`  readiness   : ${ready ? 'HTTP 200' : (exited !== null ? `process exited (code=${exited})` : '未起服务')}`);
+say(`  readiness   : ${ready ? 'HTTP answering (server up)' : (exited !== null ? `process exited (code=${exited})` : '未起服务')}`);
 say(`  signal      : ${signal}`);
 
 // ---- 3) 判定 ----

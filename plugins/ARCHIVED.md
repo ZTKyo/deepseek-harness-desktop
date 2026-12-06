@@ -43,7 +43,7 @@
 
 | 插件 | 官方等价能力 | 备注 |
 |---|---|---|
-| `completion-notify.mjs` | 无官方等价 | **按用户 2026-12-05 决定封存**（不是重复，是选择不用）。⚠ 封存后 `~/.dsh/AGENTS.md` 的「任务完成通知纪律」将无实现，需同步下线该条规则。 |
+| `completion-notify.mjs` | 无官方等价 | ~~按用户 2026-12-05 决定封存~~ → **2026-12-06 已恢复启用**（业主改主意：要手机完成通知）。已重新登记到 `plugins/cordis.patch.yml`，`~/.dsh/AGENTS.md` 的「任务完成通知纪律」重新有效。 |
 | `ask-telegram.mjs` | 无官方等价（官方只有 `dsh-user-questions` + `dsh-client-ui-user-questions` 的 Web 弹窗） | **按用户 2026-12-05 决定封存**。 |
 | `openrouter-router.mjs` + `-core` | `dsh-llm-retry`（不选模型） | **按用户决定封存**；且当前主力已非 openrouter。 |
 | `agentrouter-wire.mjs` | 无官方等价（WAF 兼容头注入） | **按用户决定封存**。 |
@@ -58,9 +58,10 @@
 
 ## 四、⚠ 一致性提醒
 
-封存 `completion-notify` 与 `ask-telegram` 后，`~/.dsh/AGENTS.md` 中以下两条规则**失去实现**：
+封存 `ask-telegram` 后，`~/.dsh/AGENTS.md` 中该条远程提问规则**失去实现**（改用官方 user-questions 弹窗）。
 
-- 「任务完成通知纪律」→ 要求写 `~/.dsh/completion-notify.json`，但已无插件消费该 flag
+- 「任务完成通知纪律」→ **2026-12-06 起重新有效**：`completion-notify` 已恢复启用并回填本仓库，
+  `~/.dsh/completion-notify.json` 重新有消费者（本机入口是 desktop profile，已在其 cordis.patch.yml 注册）。
 - 密钥面板规则依赖 `secret-gate` → **该插件已保留，规则仍有效**
 
 建议：把「任务完成通知纪律」改为"可选/默认不发"，或删除该条，避免 agent 继续写无人消费的 flag。

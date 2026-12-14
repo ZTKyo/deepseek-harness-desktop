@@ -13,6 +13,52 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Desktop browser authorization rules
+        shell: powershell
+        run: .\tests\test-desktop-browser-auth.ps1
+
+      - name: Package and verify the portable Windows client
+        shell: powershell
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'dsh-windows-package'
+          & .\tools\package-windows.ps1 -OutputDirectory $out
+          $zip = Join-Path $out 'DSH-Harness-Desktop-windows-x64.zip'
+          $checksum = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ine $checksum) {
+            throw 'Portable ZIP checksum does not match.'
+          }
+          $extract = Join-Path $env:RUNNER_TEMP 'dsh portable extraction'
+          Expand-Archive -LiteralPath $zip -DestinationPath $extract
+          foreach ($file in @('DSH Harness PS.cmd', 'Microsoft.Web.WebView2.Core.dll', 'LICENSE', 'THIRD_PARTY_NOTICES.md')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $extract $file) -PathType Leaf)) {
+              throw "Portable ZIP is missing $file."
+            }
+          }
+          if (Test-Path -LiteralPath (Join-Path $extract 'dsh-vps-tunnel-loop.ps1')) {
+            throw 'Portable ZIP contains the deployment-specific mobile tunnel helper.'
+          }
+          $tests = New-Item -Path (Join-Path $extract 'tests') -ItemType Directory
+          Copy-Item -LiteralPath '.\tests\test-desktop-browser-auth.ps1' -Destination $tests.FullName
+          & (Join-Path $tests.FullName 'test-desktop-browser-auth.ps1')
+
+      - name: Upload portable Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: DSH-Harness-Desktop-windows-x64
+          path: ${{ runner.temp }}/dsh-windows-package/
+          if-no-files-found: error
+
+      - name: Build native Windows client from the checkout
+        shell: powershell
+        run: |
+          $build = Join-Path $env:RUNNER_TEMP 'desktop build'
+          New-Item -ItemType Directory -Path $build -Force | Out-Null
+          Copy-Item -LiteralPath 'build.ps1', 'src', 'DeepSeek Whale.ico', 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.Wpf.dll', 'WebView2Loader.dll' -Destination $build -Recurse
+          & (Join-Path $build 'build.ps1')
+          if (-not (Test-Path -LiteralPath (Join-Path $build 'DSH Harness.exe') -PathType Leaf)) {
+            throw 'Native build did not create DSH Harness.exe.'
+          }
+
       - name: PowerShell syntax parse (all .ps1)
         shell: pwsh
         run: |

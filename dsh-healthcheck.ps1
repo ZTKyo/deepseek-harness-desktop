@@ -41,7 +41,7 @@ foreach($cf in @("$env:USERPROFILE\.dsh\settings.yaml","$env:USERPROFILE\.dsh\pr
     }catch{Report $n 'FAIL' $_.Exception.Message}
 }
 # client files
-$need=@('DSH Harness PS.cmd','DSH-Harness-PS.ps1','start-dsh-server.ps1')
+$need=@('DSH Harness PS.cmd','DSH-Harness-PS.ps1','dsh-browser-auth.ps1','start-dsh-server.ps1')
 $miss=@($need|Where-Object{-not (Test-Path (Join-Path $root $_))})
 if($miss.Count -eq 0){Report 'Client files' 'PASS' 'ok'}else{Report 'Client files' 'FAIL' "missing $($miss -join ',')"}
 # guardian

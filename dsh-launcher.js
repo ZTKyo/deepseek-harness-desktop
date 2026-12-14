@@ -74,7 +74,10 @@ const bootMode = process.env.DSH_BOOT_MODE || 'normal';
 const profileArgs = (bootMode === 'safe' || bootMode === 'experimental')
   ? ['--profile', bootMode]
   : [];
-const trustedHosts = ['--trusted-host', '100.120.3.29:3080', '--trusted-host', 'ai-office-windows.tailab0bb5.ts.net:3080'];
+const hasMobileTunnel = fs.existsSync(path.join(__dirname, 'dsh-vps-tunnel-loop.ps1'));
+const trustedHosts = hasMobileTunnel
+  ? ['--trusted-host', '100.120.3.29:3080', '--trusted-host', 'ai-office-windows.tailab0bb5.ts.net:3080']
+  : [];
 child = spawn(nodeExe, [dshEntry, ...profileArgs, 'web', '--port', port, '--no-open', ...trustedHosts], {
   cwd: process.env.USERPROFILE,
   env: { ...process.env },

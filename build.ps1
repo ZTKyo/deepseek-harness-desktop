@@ -3,12 +3,12 @@
 # Uses:
 #   * csc.exe from the built-in .NET Framework (C# 5, WPF code-only)
 #   * WPF assemblies referenced from the GAC
-#   * WebView2 .NET assemblies (Core + Wpf + Loader) found on disk or passed via -WebView2Dir
+#   * WebView2 SDK assemblies from this checkout or an explicit -WebView2Dir
 #   * the already-installed Microsoft Edge WebView2 Runtime
 #
 # Usage:
-#   powershell -ExecutionPolicy Bypass -File .\build.ps1
-#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -WebView2Dir "C:\path\to\folder-with-3-dlls"
+#   powershell -NoProfile -File .\build.ps1
+#   powershell -NoProfile -File .\build.ps1 -WebView2Dir "C:\path\to\folder-with-3-dlls"
 param(
     [string]$WebView2Dir = ""
 )
@@ -46,6 +46,7 @@ $refs += Get-GacRef 'System.Xaml'
 # ---------- 3. WebView2 .NET assemblies ----------
 $wvCandidates = @()
 if ($WebView2Dir) { $wvCandidates += $WebView2Dir }
+$wvCandidates += $root
 $wvCandidates += Get-ChildItem "$env:ProgramFiles\Nutstore" -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
 $wvCandidates += Get-ChildItem "$env:ProgramFiles\Nutstore" -Directory -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'bin-*' } | Where-Object { Test-Path $_ }
 $wvDir = $null

@@ -7,8 +7,8 @@
 # probe tick; the REAL E2E / CI tests drive the same function directly.
 #
 # Semantics (R2 correction):
-#   * ONLINE     = probe reaches the server (HTTP 200).
-#   * DEGRADED   = server alive but not 200 / not fully ready. NO reload ever.
+#   * ONLINE     = probe reaches an endpoint the desktop can navigate to.
+#   * DEGRADED   = HTTP responds but the endpoint cannot serve the client. No reload.
 #   * OFFLINE    = probe repeatedly unreachable (>= OfflineHitsThreshold ticks).
 #   * DEGRADED -> ONLINE : ALWAYS 0 auto reload.
 #   * OFFLINE -> ONLINE  : requires a stable recovery GRACE window (>= GraceSec of

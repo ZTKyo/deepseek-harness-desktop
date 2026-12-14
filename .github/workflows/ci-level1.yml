@@ -13,6 +13,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Build native Windows client from the checkout
+        shell: powershell
+        run: |
+          $build = Join-Path $env:RUNNER_TEMP 'desktop build'
+          New-Item -ItemType Directory -Path $build -Force | Out-Null
+          Copy-Item -LiteralPath 'build.ps1', 'src', 'DeepSeek Whale.ico', 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.Wpf.dll', 'WebView2Loader.dll' -Destination $build -Recurse
+          & (Join-Path $build 'build.ps1')
+          if (-not (Test-Path -LiteralPath (Join-Path $build 'DSH Harness.exe') -PathType Leaf)) {
+            throw 'Native build did not create DSH Harness.exe.'
+          }
+
       - name: PowerShell syntax parse (all .ps1)
         shell: pwsh
         run: |

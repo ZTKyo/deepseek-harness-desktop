@@ -4,6 +4,17 @@ on:
   pull_request:
     branches: [main]
     paths:
+      # Public onboarding and contribution-only PRs also need this required check.
+      - 'README.md'
+      - 'CONTRIBUTING.md'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'licenses/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - 'build.ps1'
+      - 'DSH*.ps1'
+      - 'DSH*.cmd'
+      - 'src/**'
       - 'dsh-*.ps1'
       - 'dsh-*.js'
       - 'start-dsh-server.ps1'

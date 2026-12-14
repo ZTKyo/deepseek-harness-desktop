@@ -40,6 +40,7 @@ on:
       - 'tests/learn/*'
       - 'tests/rh1-tests.ps1'
       - 'tests/dsh-disposable-server.ps1'
+      - 'tests/test-desktop-browser-auth.ps1'
       - 'tools/install-plugin.mjs'
       - 'docs/roadmap/**'
       - '.github/workflows/**'
@@ -68,6 +69,8 @@ jobs:
       - name: Boot dsh web on ephemeral port with sanitized ACTIVE plugin manifest
         shell: pwsh
         run: |
+          . (Join-Path $PWD 'dsh-health.ps1')
+          . (Join-Path $PWD 'dsh-browser-auth.ps1')
           $port = 33123
           $env:DSH_HOME = Join-Path $env:RUNNER_TEMP 'dsh-home'
           New-Item -ItemType Directory -Force -Path $env:DSH_HOME | Out-Null
@@ -96,7 +99,8 @@ jobs:
               }
             }
             $patchContent = $manifest -join "`n"
-            if (-not $patchContent) { $patchContent = '[]' }            Set-Content -Path (Join-Path $env:DSH_HOME 'profiles\web\cordis.patch.yml') -Value $patchContent -Encoding UTF8
+            if (-not $patchContent) { $patchContent = '[]' }
+            Set-Content -Path (Join-Path $env:DSH_HOME 'profiles\web\cordis.patch.yml') -Value $patchContent -Encoding UTF8
           } else {
             Set-Content -Path (Join-Path $env:DSH_HOME 'profiles\web\cordis.patch.yml') -Value '[]' -Encoding UTF8
           }
@@ -135,15 +139,21 @@ jobs:
             # fail fast (with the captured cause) when the child already died
             if ($proc.HasExited -and $i -gt 2) { break }
             if (-not (Test-Path $bootOut)) { continue }
-            $mentioned = Select-String -Path $bootOut -Pattern 'token=([A-Za-z0-9_\-]+)' -ErrorAction SilentlyContinue | Select-Object -First 1
+            $mentioned = Select-String -Path $bootOut -Pattern '^dsh web: (http://\S+)\s*$' -ErrorAction SilentlyContinue | Select-Object -First 1
             if (-not $mentioned) { continue }
-            $tok = [regex]::Match($mentioned.Line, 'token=([A-Za-z0-9_\-]+)').Groups[1].Value
+            $launchUrl = ConvertTo-DshDesktopLaunchUrl -Text $mentioned.Matches[0].Groups[1].Value -Port $port
+            if (-not $launchUrl) { $lastErr = 'upstream launch URL rejected by desktop'; continue }
             try {
+              $anonymous = Test-DshBasicHttp -Port $port -TimeoutSec 3
+              if ($anonymous.HttpStatus -ne 401 -or -not (Test-DshDesktopHttp $anonymous)) {
+                $lastErr = "unexpected anonymous HTTP status: $($anonymous.HttpStatus)"
+                continue
+              }
               $sess = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-              $r = Invoke-WebRequest -Uri "http://127.0.0.1:$port/?token=$tok" -WebSession $sess -TimeoutSec 5 -ErrorAction Stop
+              $r = Invoke-WebRequest -Uri $launchUrl -WebSession $sess -TimeoutSec 5 -ErrorAction Stop
               if ($r.StatusCode -eq 200 -and $r.Content.Length -gt 1000) { $ready = $true; break }
               $lastErr = "unexpected status $($r.StatusCode) / $($r.Content.Length) bytes"
-            } catch { $lastErr = $_.Exception.Message }
+            } catch { $lastErr = Invoke-DshRedactText $_.Exception.Message }
           }
           if (-not $ready) {
             # Phase 02 R4 (Step 10): readiness failure MUST fail the job — a
@@ -158,9 +168,9 @@ jobs:
             Write-Host "DSH_HOME: $env:DSH_HOME"
             Write-Host "child exit code: $(if ($proc.HasExited) { $proc.ExitCode } else { 'still-running' })"
             Write-Host "=== child stdout ==="
-            if (Test-Path $bootOut) { Get-Content $bootOut -Tail 80 } else { Write-Host '(no stdout file)' }
+            if (Test-Path $bootOut) { Get-Content $bootOut -Tail 80 | ForEach-Object { Invoke-DshRedactText $_ } } else { Write-Host '(no stdout file)' }
             Write-Host "=== child stderr ==="
-            if (Test-Path $bootErr) { Get-Content $bootErr -Tail 80 } else { Write-Host '(no stderr file)' }
+            if (Test-Path $bootErr) { Get-Content $bootErr -Tail 80 | ForEach-Object { Invoke-DshRedactText $_ } } else { Write-Host '(no stderr file)' }
             Write-Host "=== port state ==="
             Get-NetTCPConnection -LocalPort $port -ErrorAction SilentlyContinue | Out-String | Write-Host
             Write-Host "=== dsh home tree ==="
@@ -168,7 +178,7 @@ jobs:
             Write-Host "=== dsh logs ==="
             Get-ChildItem -Path $env:DSH_HOME, (Join-Path $env:APPDATA 'dsh'), (Join-Path $env:LOCALAPPDATA 'DSHHarness\logs') -Recurse -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object {
               Write-Host "--- $($_.FullName) ---"
-              Get-Content $_.FullName -Tail 25 -ErrorAction SilentlyContinue
+              Get-Content $_.FullName -Tail 25 -ErrorAction SilentlyContinue | ForEach-Object { Invoke-DshRedactText $_ }
             }
             # (AC10 module-resolution diagnostics removed 2026-12-06: they existed only
             #  to chase the cordis-plugin-hmr drift, which 0.2.2-rc.5 no longer has.)

@@ -10,24 +10,26 @@ DeepSeek Harness Desktop is an independently maintained Windows client for the l
 
 在 Windows x64 上准备 Node.js 24.9 或更新版本、npm 和 Windows PowerShell 5.1。使用 PowerShell 或原生桌面窗口时还需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。使用 Edge 应用模式时需要 Microsoft Edge。
 
-1. 获取项目完整目录。可使用 `git clone https://github.com/ZTKyo/deepseek-harness-desktop.git`，或从 [GitHub Releases](https://github.com/ZTKyo/deepseek-harness-desktop/releases) 下载对应版本的 **Source code (zip)** 后解压。Release 单独附带的 `DSH.Harness.exe` 需要同目录下的 SDK DLL 和辅助脚本。
+1. 获取当前源码的完整目录。可使用 `git clone https://github.com/ZTKyo/deepseek-harness-desktop.git`，或下载并解压 [主分支 ZIP](https://github.com/ZTKyo/deepseek-harness-desktop/archive/refs/heads/main.zip)。使用已发布版本时，按对应 tag 的 README 操作。Release 单独附带的 `DSH.Harness.exe` 需要同目录下的 SDK DLL 和辅助脚本。
 2. 在 PowerShell 安装上游 CLI。以下预发行版本是当前仓库的启动冒烟检查所固定的版本。Windows 上使用 npm 的 `.cmd` 入口。
 
    ```powershell
    npm.cmd install -g @deepseek-ai/dsh@0.2.2-rc.5
    dsh.cmd --version
-   dsh.cmd web --port 3080
+   dsh.cmd web --port 3080 --no-open
    ```
 
-3. 保持该终端运行。先用 `dsh web` 打开的浏览器完成首次连接。上游 `0.2.2-rc.5` 初次访问需要它发出的本地授权链接。确认浏览器能加载页面后，再在项目目录选择桌面入口。新的隔离桌面配置可能仍提示授权，此时可在已完成授权的浏览器继续使用，并按下方说明反馈。
+3. 保持该终端运行，从项目目录打开 `DSH Harness PS.cmd`。如果窗口显示「等待本地授权」，从当前 `dsh web` 的终端输出复制完整的本地授权链接，粘贴到窗口并点击「连接本地服务」。桌面窗口使用独立的 WebView2 配置，因此首次打开或上游授权过期时需要此步骤。也可以把这个链接直接在普通浏览器里打开。
 
    | 入口 | 适用场景 |
    | --- | --- |
-   | `DSH Harness PS.cmd` | WPF + WebView2，提供托盘、窗口状态和断线重连 |
-   | `DSH Harness.cmd` | Edge 应用模式，适合排查 WebView2 窗口问题 |
+   | `DSH Harness PS.cmd` | WPF + WebView2，支持本地授权、托盘、窗口状态和断线重连 |
+   | `DSH Harness.cmd` | Edge 应用模式，适合排查 WebView2 窗口问题。首次授权建议用上方入口或普通浏览器 |
    | `DSH Harness.exe` | C# 原生入口，适合本地构建。Windows 策略可能阻止未签名版本，可使用上方入口 |
 
-如果出现离线提示，先确认 `dsh web` 的终端仍在运行。PowerShell 客户端的日志位于 `$env:LOCALAPPDATA\DSHHarness\client-run.log`。桌面负责代拉服务时，服务日志位于 `$env:LOCALAPPDATA\DSHHarness\logs\dsh-server-3080.log`。提供日志前请去掉本地授权链接、API Key、Cookie 和会话内容。
+如果出现离线提示，先确认 `dsh web` 的终端仍在运行。PowerShell 客户端的 `client-run.log` 位于项目目录。桌面负责代拉服务时，服务日志和上游输出的本地授权链接位于 `$env:LOCALAPPDATA\DSHHarness\logs\dsh-server-3080.log`。提供日志前请去掉本地授权链接、API Key、Cookie 和会话内容。
+
+如果要查看 MiMo 余额，可在额度卡片点击「连接小米余额」完成首次连接。
 
 ## 开发和验证
 

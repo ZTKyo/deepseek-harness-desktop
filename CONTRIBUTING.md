@@ -14,6 +14,8 @@ Issues and pull requests are welcome in Chinese or English. Desktop launcher and
 powershell.exe -NoProfile -File .\build.ps1
 ```
 
+改动首次连接时，可用 `pwsh -NoProfile -File ./tests/test-desktop-browser-auth.ps1` 检查本地授权规则。Windows 上再打开 `DSH Harness PS.cmd`，用一个不同于现有会话的测试端口启动 `dsh web`，并给启动器传入同一个 `-Port`。确认首次连接有授权提示、粘贴正确链接后界面可用、再次打开后已有会话可用。Windows PowerShell 5.1 也可运行这个规则测试。
+
 以下现有检查可直接在仓库根目录运行。它们适用于 Windows 或 Linux，使用 Node.js，且无需 API Key 或运行中的 Harness 服务。按改动范围选择相关检查。
 
 ```text

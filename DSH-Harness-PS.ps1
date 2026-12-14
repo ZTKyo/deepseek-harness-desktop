@@ -61,6 +61,7 @@ $title  = 'DeepSeek Harness'
 . (Join-Path $root 'dsh-credential-manager.ps1')
 # RH1 Part D: single health source (layered liveness + readiness + state machine).
 . (Join-Path $root 'dsh-health.ps1')
+. (Join-Path $root 'dsh-browser-auth.ps1')
 # RH1-R2 Part D (Blocker 1): PURE, clock-injected client reconnect state machine.
 # The WPF DispatcherTimer no longer owns the decision; it calls the deterministic
 # Invoke-DshReconnectTransition on every probe tick. See dsh-reconnect.ps1.
@@ -288,6 +289,7 @@ $script:st = @{
     wvReady        = $false
     wvLoaded       = $false
     envTask        = $null       # background CoreWebView2Environment creation task
+    needsAuthorization = $false
 }
 $script:wv = $null
 # RH1 Part D: reconnect state machine (ONLINE/DEGRADED/OFFLINE). A readiness
@@ -315,14 +317,10 @@ function StepLog([string]$msg) {
 }
 
 function Test-Server {
-    # RH1 D1: layered liveness + readiness with a short timeout. Returns $true only
-    # when the server answers a real HTTP 200 (fully ready). A non-200 response
-    # (alive but unready) or a network error returns $false. This probe never
-    # kills/starts anything; recovery decisions are owned by the guardian and the
-    # canonical start authority. Kept fast so the startup/timer path stays ~sub-1s.
+    # WebView2 handles session authorization when opening a protected root.
     try {
         $basic = Test-DshBasicHttp -Port $Port -TimeoutSec 2
-        return ($basic.State -eq 'matched' -and $basic.HttpStatus -eq 200)
+        return (Test-DshDesktopHttp $basic)
     } catch { return $false }
 }
 
@@ -1454,12 +1452,12 @@ function Write-ProbeResult($e) {
     try {
         $ok = $false; $code = 0; $err = -1; $docUrl = ''; $docTitle = ''
         if ($e) {
-            $ok   = [bool]$e.IsSuccess
             $code = [int]$e.HttpStatusCode
+            $ok   = [bool]($e.IsSuccess -and $code -eq 200)
             $err  = [int]$e.WebErrorStatus
         }
         if ($script:st.wvReady -and $script:wv -and $script:wv.CoreWebView2) {
-            $docUrl   = $script:wv.CoreWebView2.Source
+            $docUrl   = ([string]$script:wv.CoreWebView2.Source -split '[?#]', 2)[0]
             $docTitle = $script:wv.CoreWebView2.DocumentTitle
         }
         $json = '{"ok":' + $(if ($ok) { 'true' } else { 'false' }) +
@@ -1592,9 +1590,43 @@ $btnRetry.Margin = '0,115,0,0'
 $btnRetry.Visibility = 'Collapsed'
 [System.Windows.Controls.Grid]::SetZIndex($btnRetry, 3)
 
+$authPanel = New-Object System.Windows.Controls.StackPanel
+$authPanel.Width = 360
+$authPanel.HorizontalAlignment = 'Center'
+$authPanel.VerticalAlignment = 'Center'
+$authPanel.Visibility = 'Collapsed'
+[System.Windows.Controls.Grid]::SetZIndex($authPanel, 4)
+$authHint = New-Object System.Windows.Controls.TextBlock
+$authHint.Foreground = [System.Windows.Media.Brushes]::White
+$authHint.TextWrapping = 'Wrap'
+$authHint.Text = '请粘贴 dsh web 输出的本地授权链接。'
+$authInput = New-Object System.Windows.Controls.PasswordBox
+$authInput.Margin = '0,12,0,8'
+$authInput.MaxLength = 300
+$btnAuthorize = New-Object System.Windows.Controls.Button
+$btnAuthorize.Content = '连接本地服务'
+$btnAuthorize.Add_Click({
+    $launchUrl = ConvertTo-DshDesktopLaunchUrl -Text $authInput.Password -Port $Port
+    $authInput.Clear()
+    if (-not $launchUrl) {
+        $authHint.Text = "请粘贴端口为 $Port 的完整本地授权链接。"
+        return
+    }
+    try {
+        $authHint.Text = '正在连接本地服务…'
+        $script:wv.CoreWebView2.Navigate($launchUrl)
+    } catch {
+        $authHint.Text = '无法打开授权链接，请重新粘贴。'
+    }
+})
+[void]$authPanel.Children.Add($authHint)
+[void]$authPanel.Children.Add($authInput)
+[void]$authPanel.Children.Add($btnAuthorize)
+
 [void]$grid.Children.Add($status)
 [void]$grid.Children.Add($progressPanel)
 [void]$grid.Children.Add($btnRetry)
+[void]$grid.Children.Add($authPanel)
 
 $win.Content = $grid
 TraceLog 'window built'
@@ -1935,30 +1967,13 @@ if ($env:DSH_MIMO_AUTOTEST -eq '1') {
     $autoTimer.Start()
 }
 
-# MiMo reconnect policy (2026-08-14): the hidden offscreen renewal window fails to
-# initialize WebView2 on this machine (init FAILED, empty exception), so reconnect
-# uses the visible login window instead: it auto-logs-in via the saved SSO session,
-# the navigation handler auto-captures the cookies ~3s after the console loads, and
-# the window closes itself on success. While connected, no periodic popups: the
-# session cookie lasts ~1 day and a 401 on the balance API triggers re-login.
-$mimoRenewTimer = New-Object System.Windows.Threading.DispatcherTimer
-$mimoRenewTimer.Interval = [TimeSpan]::FromMinutes(30)
-$mimoRenewTimer.Add_Tick({ if ($script:mimoCookie -eq '') { TraceLog 'mimo: disconnected, attempting reconnect'; Open-MiMoLogin } })
-$mimoRenewTimer.Start()
+# The widget starts the first MiMo connection on request. Start-MiMoFetch
+# continues to handle an expired session for users who already connected.
 # renewal state-machine driver (cheap when idle)
 $mimoRenewTick = New-Object System.Windows.Threading.DispatcherTimer
 $mimoRenewTick.Interval = [TimeSpan]::FromSeconds(2)
 $mimoRenewTick.Add_Tick({ Update-MiMoRenewal })
 $mimoRenewTick.Start()
-# startup auto-reconnect: if not connected, open the login window once (SSO usually
-# still alive -> auto-capture -> connect -> window closes itself)
-$mimoStartDiag = New-Object System.Windows.Threading.DispatcherTimer
-$mimoStartDiag.Interval = [TimeSpan]::FromSeconds(15)
-$mimoStartDiag.Add_Tick({
-    $mimoStartDiag.Stop()
-    if ($script:mimoCookie -eq '') { TraceLog 'mimo startup: not connected, trying auto-reconnect'; Open-MiMoLogin }
-})
-$mimoStartDiag.Start()
 
 # P1-3: once the UI is up (phase done + webview ready), start the notification
 # bridge. A retry when the server is rebooting is fine - the bridge reconnects.
@@ -2071,8 +2086,21 @@ $timer.Add_Tick({
                 })
                 $script:wv.Add_NavigationCompleted({
                     param($s, $a)
-                    StepLog ('NavigationCompleted: ok=' + $a.IsSuccess + ' status=' + $a.HttpStatusCode + ' url=' + $s.Source)
-                    if ($a.IsSuccess) {
+                    StepLog ('NavigationCompleted: ok=' + $a.IsSuccess + ' status=' + $a.HttpStatusCode)
+                    $script:st.needsAuthorization = $a.HttpStatusCode -eq 401
+                    if ($script:st.needsAuthorization) {
+                        $script:wv.Visibility = 'Hidden'
+                        $authPanel.Visibility = 'Visible'
+                        $authHint.Text = 'DSH 服务需要授权。请粘贴当前 dsh web 输出的本地授权链接。'
+                        $status.Visibility = 'Collapsed'
+                        $btnRetry.Visibility = 'Collapsed'
+                        $win.Title = $title + ' — 等待本地授权'
+                        $script:lastNavSucceeded = $false
+                        $null = $authInput.Focus()
+                    } elseif ($a.IsSuccess) {
+                        $script:wv.Visibility = 'Visible'
+                        $authPanel.Visibility = 'Collapsed'
+                        $btnRetry.Visibility = 'Collapsed'
                         $status.Visibility = [System.Windows.Visibility]::Collapsed
                         $win.Title = $title + ' — 服务在线'
                         # RH1-R2: page self-recovered. All reconnect TRANSITION state
@@ -2081,6 +2109,8 @@ $timer.Add_Tick({
                         $script:lastNavSucceeded = $true
                         Inject-QuotaWidget
                     } else {
+                        $script:wv.Visibility = 'Hidden'
+                        $authPanel.Visibility = 'Collapsed'
                         $status.Text = '页面加载失败，可点击重试或按 Ctrl+R'
                         $status.Visibility = [System.Windows.Visibility]::Visible
                         $btnRetry.Visibility = 'Visible'
@@ -2195,16 +2225,18 @@ if (-not $Probe) {
         $ps.Runspace = $prs
         $prs.SessionStateProxy.SetVariable('DSH_PROBE_STATE', $script:probeState)
         $prs.SessionStateProxy.SetVariable('DSH_PROBE_PORT', $Port)
+        $prs.SessionStateProxy.SetVariable('DSH_PROBE_ROOT', $root)
         $loop = '
             $ErrorActionPreference = "Stop"
-            . "REPLACE_ROOT\dsh-health.ps1"
+            . (Join-Path $DSH_PROBE_ROOT "dsh-health.ps1")
+            . (Join-Path $DSH_PROBE_ROOT "dsh-browser-auth.ps1")
             $state = $DSH_PROBE_STATE
             $port = $DSH_PROBE_PORT
             while ($true) {
                 $mode = "offline"
                 try {
                     $basic = Test-DshBasicHttp -Port $port -TimeoutSec 1
-                    if ($basic.State -eq "matched" -and $basic.HttpStatus -eq 200) { $mode = "online" }
+                    if (Test-DshDesktopHttp $basic) { $mode = "online" }
                     elseif ($basic.State -eq "matched") { $mode = "degraded" }
                     $state["httpStatus"] = $basic.HttpStatus
                     $state["latencyMs"] = $basic.Ms
@@ -2214,7 +2246,6 @@ if (-not $Probe) {
                 Start-Sleep -Milliseconds 3000
             }
         '
-        $loop = $loop.Replace('REPLACE_ROOT', $root)
         $ps.AddScript($loop) | Out-Null
         $null = $ps.BeginInvoke()
         $script:probePs = $ps
@@ -2227,7 +2258,7 @@ if (-not $Probe) {
     $reconnTimer = New-Object System.Windows.Threading.DispatcherTimer
     $reconnTimer.Interval = [TimeSpan]::FromSeconds(3)
     $reconnTimer.Add_Tick({
-        if ($script:st.phase -ne 'done' -or -not $script:st.wvReady -or -not $script:wv) { return }
+        if ($script:st.phase -ne 'done' -or $script:st.needsAuthorization -or -not $script:st.wvReady -or -not $script:wv) { return }
         try {
             $mode = [string]$script:probeState['mode']
             $now = Get-Date

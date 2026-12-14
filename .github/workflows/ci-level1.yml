@@ -13,6 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Desktop browser authorization rules
+        shell: powershell
+        run: .\tests\test-desktop-browser-auth.ps1
+
       - name: Build native Windows client from the checkout
         shell: powershell
         run: |

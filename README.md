@@ -10,6 +10,8 @@ DeepSeek Harness Desktop is an independently maintained Windows client for the l
 
 在 Windows x64 上准备 Node.js 24.9 或更新版本、npm 和 Windows PowerShell 5.1。使用 PowerShell 或原生桌面窗口时还需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。使用 Edge 应用模式时需要 Microsoft Edge。
 
+如需下载打包版本，可在通过的 [Windows CI](https://github.com/ZTKyo/deepseek-harness-desktop/actions/workflows/ci-level1.yml) 中找到 `DSH-Harness-Desktop-windows-x64` 构件。解压其中的 ZIP，按 [Windows 便携版说明](WINDOWS-PORTABLE.md) 启动。
+
 1. 获取当前源码的完整目录。可使用 `git clone https://github.com/ZTKyo/deepseek-harness-desktop.git`，或下载并解压 [主分支 ZIP](https://github.com/ZTKyo/deepseek-harness-desktop/archive/refs/heads/main.zip)。使用已发布版本时，按对应 tag 的 README 操作。Release 单独附带的 `DSH.Harness.exe` 需要同目录下的 SDK DLL 和辅助脚本。
 2. 在 PowerShell 安装上游 CLI。以下预发行版本是当前仓库的启动冒烟检查所固定的版本。Windows 上使用 npm 的 `.cmd` 入口。
 

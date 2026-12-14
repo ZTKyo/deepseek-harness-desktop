@@ -26,6 +26,8 @@ node tools/check-l3-paths-coverage.mjs
 
 在 GitHub PR 中查看 [Windows 静态和构建检查](.github/workflows/ci-level1.yml)、[可靠性测试](.github/workflows/ci-level2.yml)与[隔离启动测试](.github/workflows/ci-level3.yml)。如果没有测试过真实的桌面窗口，请在 PR 中说明。
 
+在仓库根目录运行 `pwsh -NoProfile -File ./tools/package-windows.ps1 -OutputDirectory ./out` 可生成 Windows x64 便携 ZIP 和 SHA-256 校验文件。解压后按 [便携版说明](WINDOWS-PORTABLE.md) 检查启动入口和依赖。Windows CI 会上传检查通过的同一构件，供维护者审核后用于发布。
+
 ## 提交 PR
 
 1. 从 `main` 创建分支，集中解决一个问题，保留现有用户配置和调用方式。

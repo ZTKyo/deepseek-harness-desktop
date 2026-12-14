@@ -1786,7 +1786,9 @@ if (-not $Probe) {
         [void]$menu.Items.Add($mOpen)
         [void]$menu.Items.Add($mOpenBrowser)
         [void]$menu.Items.Add($mCopyUrl)
-        [void]$menu.Items.Add($mRemote)
+        if (Test-Path -LiteralPath (Join-Path $root 'dsh-vps-tunnel-loop.ps1') -PathType Leaf) {
+            [void]$menu.Items.Add($mRemote)
+        }
         [void]$menu.Items.Add($mUpdate)
         [void]$menu.Items.Add($mTray)
         [void]$menu.Items.Add($mExitStop)

@@ -10,6 +10,7 @@ on:
       - 'LICENSE'
       - 'THIRD_PARTY_NOTICES.md'
       - 'licenses/**'
+      - 'WINDOWS-PORTABLE.md'
       - '.github/ISSUE_TEMPLATE/**'
       - 'build.ps1'
       - 'DSH*.ps1'
@@ -42,6 +43,7 @@ on:
       - 'tests/dsh-disposable-server.ps1'
       - 'tests/test-desktop-browser-auth.ps1'
       - 'tools/install-plugin.mjs'
+      - 'tools/package-windows.ps1'
       - 'docs/roadmap/**'
       - '.github/workflows/**'
   workflow_dispatch:

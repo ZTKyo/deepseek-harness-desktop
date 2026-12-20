@@ -48,4 +48,4 @@ DeepSeek Harness Desktop is an independently maintained Windows client for the l
 
 ## 许可证
 
-项目有权许可的原创代码采用 [MIT](LICENSE)。WebView2 SDK、DeepSeek 图标及其他第三方材料适用其各自条款。详见[第三方声明](THIRD_PARTY_NOTICES.md)。
+项目有权许可的原创代码采用 [MITNC-1.0（MIT + NO CLAUDE）](LICENSE)。WebView2 SDK、DeepSeek 图标及其他第三方材料适用其各自条款。详见[第三方声明](THIRD_PARTY_NOTICES.md)。
